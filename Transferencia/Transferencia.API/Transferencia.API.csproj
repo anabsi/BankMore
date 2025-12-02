@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+	<PropertyGroup>
+		<TargetFramework>net8.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<!-- MediatR (mesma versão do Application) -->
+		<PackageReference Include="MediatR" Version="13.1.0" />
+		<PackageReference Include="MediatR.Extensions.Microsoft.DependencyInjection" Version="11.1.0" />
+
+		<!-- JWT / Authentication ASP.NET Core 8 -->
+		<PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.0" />
+
+		<!-- Swagger / OpenAPI -->
+		<PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="8.0.22" />
+		<PackageReference Include="Swashbuckle.AspNetCore" Version="6.5.0" />
+
+		<!-- Sqlite (mesma versão do Infrastructure) -->
+		<PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.0" />
+
+		<!-- Necessário para validações e claims -->
+		<PackageReference Include="Microsoft.Extensions.Identity.Core" Version="8.0.0" />
+
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\Transferencia.Application\Transferencia.Application.csproj" />
+		<ProjectReference Include="..\Transferencia.Domain\Transferencia.Domain.csproj" />
+		<ProjectReference Include="..\Transferencia.Infrastructure\Transferencia.Infrastructure.csproj" />
+	</ItemGroup>
+
+</Project>

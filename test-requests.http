@@ -1,0 +1,191 @@
+### BankMore - Testes de API
+### Arquivo para uso com REST Client (VS Code) ou similar
+
+@baseUrl = http://localhost:5001
+@token = {{login.response.body.token}}
+
+### 1. Cadastrar Conta Corrente - CPF Válido
+POST {{baseUrl}}/api/contacorrente/cadastrar
+Content-Type: application/json
+
+{
+  "cpf": "12345678909",
+  "nome": "João Silva",
+  "senha": "senha123"
+}
+
+### 2. Cadastrar Segunda Conta
+POST {{baseUrl}}/api/contacorrente/cadastrar
+Content-Type: application/json
+
+{
+  "cpf": "11144477735",
+  "nome": "Maria Santos",
+  "senha": "senha456"
+}
+
+### 3. Tentar Cadastrar com CPF Inválido (deve retornar 400)
+POST {{baseUrl}}/api/contacorrente/cadastrar
+Content-Type: application/json
+
+{
+  "cpf": "11111111111",
+  "nome": "Teste Inválido",
+  "senha": "senha789"
+}
+
+### 4. Login com CPF
+# @name login
+POST {{baseUrl}}/api/contacorrente/login
+Content-Type: application/json
+
+{
+  "identificacao": "12345678909",
+  "senha": "senha123"
+}
+
+### 5. Login com Número da Conta
+POST {{baseUrl}}/api/contacorrente/login
+Content-Type: application/json
+
+{
+  "identificacao": "1",
+  "senha": "senha123"
+}
+
+### 6. Login com Senha Errada (deve retornar 401)
+POST {{baseUrl}}/api/contacorrente/login
+Content-Type: application/json
+
+{
+  "identificacao": "12345678909",
+  "senha": "senhaerrada"
+}
+
+### 7. Fazer Depósito (Crédito)
+POST {{baseUrl}}/api/contacorrente/movimentar
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "idRequisicao": "550e8400-e29b-41d4-a716-446655440000",
+  "tipoMovimento": "C",
+  "valor": 1000.00
+}
+
+### 8. Fazer Outro Depósito
+POST {{baseUrl}}/api/contacorrente/movimentar
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "idRequisicao": "550e8400-e29b-41d4-a716-446655440001",
+  "tipoMovimento": "C",
+  "valor": 500.00
+}
+
+### 9. Fazer Saque (Débito)
+POST {{baseUrl}}/api/contacorrente/movimentar
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "idRequisicao": "550e8400-e29b-41d4-a716-446655440002",
+  "tipoMovimento": "D",
+  "valor": 250.50
+}
+
+### 10. Testar Idempotência (mesmo idRequisicao do depósito #7)
+POST {{baseUrl}}/api/contacorrente/movimentar
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "idRequisicao": "550e8400-e29b-41d4-a716-446655440000",
+  "tipoMovimento": "C",
+  "valor": 1000.00
+}
+
+### 11. Consultar Saldo
+GET {{baseUrl}}/api/contacorrente/saldo
+Authorization: Bearer {{token}}
+
+### 12. Tentar Movimentar sem Token (deve retornar 401)
+POST {{baseUrl}}/api/contacorrente/movimentar
+Content-Type: application/json
+
+{
+  "idRequisicao": "550e8400-e29b-41d4-a716-446655440003",
+  "tipoMovimento": "C",
+  "valor": 100.00
+}
+
+### 13. Tentar Movimentar com Valor Negativo (deve retornar 400)
+POST {{baseUrl}}/api/contacorrente/movimentar
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "idRequisicao": "550e8400-e29b-41d4-a716-446655440004",
+  "tipoMovimento": "C",
+  "valor": -100.00
+}
+
+### 14. Tentar Movimentar com Tipo Inválido (deve retornar 400)
+POST {{baseUrl}}/api/contacorrente/movimentar
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "idRequisicao": "550e8400-e29b-41d4-a716-446655440005",
+  "tipoMovimento": "X",
+  "valor": 100.00
+}
+
+### 15. Creditar em Outra Conta (deve funcionar)
+POST {{baseUrl}}/api/contacorrente/movimentar
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "idRequisicao": "550e8400-e29b-41d4-a716-446655440006",
+  "numeroConta": 2,
+  "tipoMovimento": "C",
+  "valor": 50.00
+}
+
+### 16. Tentar Debitar de Outra Conta (deve retornar 400)
+POST {{baseUrl}}/api/contacorrente/movimentar
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "idRequisicao": "550e8400-e29b-41d4-a716-446655440007",
+  "numeroConta": 2,
+  "tipoMovimento": "D",
+  "valor": 50.00
+}
+
+### 17. Inativar Conta
+POST {{baseUrl}}/api/contacorrente/inativar
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "senha": "senha123"
+}
+
+### 18. Tentar Movimentar Conta Inativa (deve retornar 400)
+POST {{baseUrl}}/api/contacorrente/movimentar
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "idRequisicao": "550e8400-e29b-41d4-a716-446655440008",
+  "tipoMovimento": "C",
+  "valor": 100.00
+}
+
+### 19. Tentar Consultar Saldo de Conta Inativa (deve retornar 400)
+GET {{baseUrl}}/api/contacorrente/saldo
+Authorization: Bearer {{token}}

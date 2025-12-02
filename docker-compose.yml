@@ -1,0 +1,139 @@
+version: '3.8'
+
+services:
+  # Zookeeper
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: bankmore-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+    networks:
+      - bankmore-network
+
+  # Kafka
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: bankmore-kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    networks:
+      - bankmore-network
+    command: >
+      bash -c "
+        /etc/confluent/docker/run &
+        sleep 10 &&
+        kafka-topics --create --if-not-exists --topic transferencias.realizadas --bootstrap-server kafka:9092 --replication-factor 1 --partitions 1 &&
+        kafka-topics --create --if-not-exists --topic tarifas.realizadas --bootstrap-server kafka:9092 --replication-factor 1 --partitions 1 &&
+        wait
+      "
+
+  # API Conta Corrente
+  conta-corrente-api:
+    build:
+      context: .
+      dockerfile: ContaCorrente/ContaCorrente.API/Dockerfile
+    container_name: bankmore-conta-corrente-api
+    ports:
+      - "5001:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Data Source=/app/data/bankmore.db
+      - Jwt__Secret=BankMore-Secret-Key-2025-Minimum-32-Characters-Required
+      - Jwt__Issuer=BankMore
+      - Jwt__Audience=BankMore-API
+      - Kafka__BootstrapServers=kafka:9092
+    volumes:
+      - conta-corrente-data:/app/data
+    networks:
+      - bankmore-network
+    depends_on:
+      - kafka
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Worker Tarifas
+  tarifas-worker:
+    build:
+      context: .
+      dockerfile: Tarifas/Tarifas.Worker/Dockerfile
+    container_name: bankmore-tarifas-worker
+    environment:
+      - DOTNET_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Data Source=/app/data/tarifas.db
+      - Kafka__BootstrapServers=kafka:9092
+      - Tarifas__ValorTarifa=2.00
+    volumes:
+      - tarifas-data:/app/data
+    depends_on:
+      - kafka
+    networks:
+      - bankmore-network
+
+  # API Tarifas
+  tarifas-api:
+    build:
+      context: .
+      dockerfile: Tarifas/Tarifas.API/Dockerfile
+    container_name: bankmore-tarifas-api
+    ports:
+      - "5003:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Data Source=/app/data/tarifas.db
+    volumes:
+      - tarifas-data:/app/data
+    networks:
+      - bankmore-network
+    depends_on:
+      - kafka
+
+  # API Transferência
+  transferencia-api:
+    build:
+      context: .
+      dockerfile: Transferencia/Transferencia.API/Dockerfile
+    container_name: bankmore-transferencia-api
+    ports:
+      - "5002:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Data Source=/app/data/transferencia.db
+      - Jwt__Secret=BankMore-Secret-Key-2025-Minimum-32-Characters-Required
+      - Jwt__Issuer=BankMore
+      - Jwt__Audience=BankMore-API
+      - ContaCorrenteApi__BaseUrl=http://conta-corrente-api:8080
+      - Kafka__BootstrapServers=kafka:9092
+    volumes:
+      - transferencia-data:/app/data
+    depends_on:
+      - conta-corrente-api
+      - kafka
+    networks:
+      - bankmore-network
+
+networks:
+  bankmore-network:
+    driver: bridge
+
+volumes:
+  conta-corrente-data:
+  tarifas-data:
+  transferencia-data:
